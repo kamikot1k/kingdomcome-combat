@@ -7,7 +7,6 @@ import net.minecraft.entity.player.PlayerEntity;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
-import java.util.UUID;
 
 /** Soft bridge that lets First Aid distribute KCC damage to the hurtbox KCC actually hit. */
 public final class FirstAidCompat {
@@ -27,22 +26,13 @@ public final class FirstAidCompat {
             String detailedPart,
             float damageScale
     ) {
-        return setImpact(entity, part, detailedPart, firstAidPart(part, detailedPart), damageScale);
-    }
-
-    public static Scope impactOnly(LivingEntity entity, HumanoidHurtboxLibrary.Part part, String detailedPart) {
-        return setImpact(entity, part, detailedPart, null, 1.0F);
-    }
-
-    private static Scope setImpact(LivingEntity entity, HumanoidHurtboxLibrary.Part part, String detailedPart,
-                                   String partName, float damageScale) {
         if (!(entity instanceof PlayerEntity)) {
             return Scope.NOOP;
         }
         TargetPart previous = ACTIVE_PART.get();
         ACTIVE_PART.set(new TargetPart(
                 entity.getUuid(), part.name(), detailedPart,
-                partName,
+                firstAidPart(part, detailedPart),
                 Math.max(0.0F, Float.isFinite(damageScale) ? damageScale : 1.0F)
         ));
         return () -> {
@@ -57,7 +47,7 @@ public final class FirstAidCompat {
     /** Called by the optional pseudo-mixin without linking KCC against First Aid at compile time. */
     public static Object forcedDistribution() {
         TargetPart target = ACTIVE_PART.get();
-        if (target == null || target.partName() == null) {
+        if (target == null) {
             return null;
         }
         try {
@@ -81,16 +71,16 @@ public final class FirstAidCompat {
         }
     }
 
+    /** Server-selected zone for the victim currently inside the damage call. */
+    public static String[] activeImpact(java.util.UUID victim) {
+        TargetPart target = ACTIVE_PART.get();
+        return target == null || !victim.equals(target.victim()) ? null
+                : new String[]{target.coarsePart(), target.detailedPart()};
+    }
+
     public static String activePartName() {
         TargetPart target = ACTIVE_PART.get();
         return target == null ? null : target.partName();
-    }
-
-    /** Returns the hit zone and detailed hurtbox while damage is being applied to this player. */
-    public static String[] activeImpact(UUID targetId) {
-        TargetPart target = ACTIVE_PART.get();
-        return target != null && target.targetId().equals(targetId)
-                ? new String[]{target.zone(), target.detail()} : null;
     }
 
     public static float activeDamageScale() {
@@ -159,7 +149,7 @@ public final class FirstAidCompat {
         }
     }
 
-    private record TargetPart(UUID targetId, String zone, String detail, String partName, float damageScale) {
+    private record TargetPart(java.util.UUID victim, String coarsePart, String detailedPart, String partName, float damageScale) {
     }
 
     @FunctionalInterface

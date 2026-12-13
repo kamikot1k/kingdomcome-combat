@@ -62,6 +62,12 @@ public class ModStatusEffects {
             HEAD_INJURY
     );
 
+    private static boolean externalInjuries;
+
+    public static void useExternalInjuries() {
+        externalInjuries = true;
+    }
+
     private ModStatusEffects() {
     }
 
@@ -69,7 +75,7 @@ public class ModStatusEffects {
     }
 
     public static void applyInjury(LivingEntity entity, String type, int level) {
-        if (com.kingdomcomecombat.config.CombatServerConfig.lightweightDamageModeEnabled()
+        if (externalInjuries || com.kingdomcomecombat.config.CombatServerConfig.lightweightDamageModeEnabled()
                 || !ModGameRules.traumaEnabled(entity)) {
             return;
         }

@@ -44,6 +44,8 @@ public class ActiveServerAttack {
     public boolean weaponClashTriggered = false;
     public int delayedLethalTargetEntityId = -1;
     public float delayedLethalDamage = 0.0F;
+    public com.kingdomcomecombat.collision.HumanoidHurtboxLibrary.Part delayedLethalPart;
+    public String delayedLethalDetail;
     public long clientAttackInstanceId = 0L;
 
     public final Set<UUID> hitTargets = new HashSet<>();
