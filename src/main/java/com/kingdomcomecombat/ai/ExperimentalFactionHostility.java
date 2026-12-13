@@ -8,6 +8,7 @@ import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.server.world.ServerWorld;
 
 import java.util.Comparator;
+import java.util.List;
 import java.util.Set;
 
 public final class ExperimentalFactionHostility {
@@ -16,11 +17,11 @@ public final class ExperimentalFactionHostility {
             EntityType.PILLAGER, EntityType.VINDICATOR, EntityType.EVOKER,
             EntityType.ILLUSIONER, EntityType.RAVAGER, EntityType.WITCH
     );
-    private static final Set<EntityType<?>> UNDEAD = Set.of(
+    private static final Set<EntityType<?>> UNDEAD = Set.copyOf(List.of(
             EntityType.ZOMBIE, EntityType.HUSK, EntityType.DROWNED, EntityType.ZOMBIE_VILLAGER,
             EntityType.SKELETON, EntityType.STRAY, EntityType.BOGGED, EntityType.WITHER_SKELETON,
             EntityType.ZOMBIFIED_PIGLIN, EntityType.PHANTOM
-    );
+    ));
     private static int ticks;
     private ExperimentalFactionHostility() {}
 

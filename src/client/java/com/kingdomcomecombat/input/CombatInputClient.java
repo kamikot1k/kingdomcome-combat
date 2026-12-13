@@ -583,6 +583,9 @@ public class CombatInputClient {
         }
 
         var moveConfig = CombatWeaponUtil.resolveAttackMove(client.player, attackDirection);
+        if (moveConfig == null) {
+            return;
+        }
         double staminaCost = moveConfig.staminaCost();
         if (hasLockedLargeShield(client)) {
             staminaCost *= EquipmentCombatAttributesRegistry.getShield(client.player.getOffHandStack()).attackStaminaCostMultiplier();

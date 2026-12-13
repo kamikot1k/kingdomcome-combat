@@ -37,7 +37,9 @@ public class BloodMistParticle extends SpriteBillboardParticle {
         this.setColor(0.62F, 0.05F, 0.045F);
         this.initialAlpha = Math.min(1.0F, BASE_ALPHA * (float) CombatClientConfig.bloodMistOpacity());
         this.setAlpha(this.initialAlpha);
-        this.setSpriteForAge(spriteProvider);
+        ParticleSpriteGuard.select(this, () -> {
+            this.setSpriteForAge(spriteProvider);
+        });
     }
 
     @Override
@@ -46,7 +48,9 @@ public class BloodMistParticle extends SpriteBillboardParticle {
         if (!this.dead) {
             float life = this.age / (float) this.maxAge;
             this.setAlpha(this.initialAlpha * (1.0F - life));
-            this.setSpriteForAge(this.spriteProvider);
+            ParticleSpriteGuard.select(this, () -> {
+                this.setSpriteForAge(this.spriteProvider);
+            });
         }
     }
 
@@ -73,7 +77,7 @@ public class BloodMistParticle extends SpriteBillboardParticle {
                 double velocityY,
                 double velocityZ
         ) {
-            return new BloodMistParticle(
+            BloodMistParticle particle = new BloodMistParticle(
                     world,
                     x,
                     y,
@@ -83,6 +87,7 @@ public class BloodMistParticle extends SpriteBillboardParticle {
                     velocityZ,
                     spriteProvider
             );
+            return particle.isAlive() ? particle : null;
         }
     }
 }

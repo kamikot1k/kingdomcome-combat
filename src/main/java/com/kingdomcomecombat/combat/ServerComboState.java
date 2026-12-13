@@ -108,8 +108,8 @@ public class ServerComboState {
         ));
 
         int maxHistory = Math.max(2, ComboMoveConfigs.maxSequenceLength() - 1);
-        while (history.size() > maxHistory) {
-            history.removeFirst();
+        for (int excess = history.size() - maxHistory; excess > 0; excess--) {
+            history.pollFirst();
         }
     }
 

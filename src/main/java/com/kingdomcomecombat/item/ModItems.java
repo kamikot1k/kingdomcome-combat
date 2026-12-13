@@ -166,7 +166,7 @@ public class ModItems {
         return Registry.register(
                 Registries.ITEM,
                 key,
-                new HandCannonItem(new Item.Settings().registryKey(key).maxCount(1).maxDamage(64).enchantable(12))
+                new HandCannonItem(new Item.Settings().registryKey(key).maxDamage(64).enchantable(12))
         );
     }
 
@@ -174,7 +174,7 @@ public class ModItems {
         Identifier id = Identifier.of(KingdomComeCombat.MOD_ID, "medium_shield");
         RegistryKey<Item> key = RegistryKey.of(RegistryKeys.ITEM, id);
         return Registry.register(Registries.ITEM, key, new ShieldItem(
-                new Item.Settings().registryKey(key).maxDamage(130).maxCount(1)
+                new Item.Settings().registryKey(key).maxDamage(130)
         ));
     }
 

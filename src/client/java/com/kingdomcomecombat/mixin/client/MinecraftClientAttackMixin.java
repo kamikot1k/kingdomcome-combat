@@ -30,7 +30,8 @@ public class MinecraftClientAttackMixin {
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/client/network/ClientPlayerEntity;isRiding()Z"
-            )
+            ),
+            require = 0
     )
     private boolean kingdomcomecombat$allowHorseAndCamelAttack(
             ClientPlayerEntity player,

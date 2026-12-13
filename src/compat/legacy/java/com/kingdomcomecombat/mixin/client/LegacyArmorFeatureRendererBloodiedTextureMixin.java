@@ -33,7 +33,8 @@ public class LegacyArmorFeatureRendererBloodiedTextureMixin {
 
     @ModifyArg(
             method = "renderArmorParts",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/RenderLayer;getArmorCutoutNoCull(Lnet/minecraft/util/Identifier;)Lnet/minecraft/client/render/RenderLayer;")
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/RenderLayer;getArmorCutoutNoCull(Lnet/minecraft/util/Identifier;)Lnet/minecraft/client/render/RenderLayer;"),
+            require = 0
     )
     private Identifier kingdomcomecombat$useDamagedArmorTexture(Identifier texture) {
         if (net.minecraft.client.MinecraftClient.getInstance().currentScreen != null) {

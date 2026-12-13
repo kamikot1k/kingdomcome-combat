@@ -31,7 +31,9 @@ public class BloodDropParticle extends SpriteBillboardParticle {
         this.setBoundingBoxSpacing(0.018F, 0.018F);
         this.setColor(1.0F, 1.0F, 1.0F);
         this.setAlpha(1.0F);
-        this.setSprite(spriteProvider);
+        ParticleSpriteGuard.select(this, () -> {
+            this.setSprite(spriteProvider);
+        });
     }
 
     @Override
@@ -57,7 +59,7 @@ public class BloodDropParticle extends SpriteBillboardParticle {
                 double velocityY,
                 double velocityZ
         ) {
-            return new BloodDropParticle(
+            BloodDropParticle particle = new BloodDropParticle(
                     world,
                     x,
                     y,
@@ -67,6 +69,7 @@ public class BloodDropParticle extends SpriteBillboardParticle {
                     velocityZ,
                     spriteProvider
             );
+            return particle.isAlive() ? particle : null;
         }
     }
 }

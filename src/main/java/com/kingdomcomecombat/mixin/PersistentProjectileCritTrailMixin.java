@@ -29,7 +29,8 @@ public class PersistentProjectileCritTrailMixin {
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/world/World;addParticleClient(Lnet/minecraft/particle/ParticleEffect;DDDDDD)V"
-            )
+            ),
+            require = 0
     )
     private void kingdomcomecombat$alignCrossbowCritTrail(
             World world,

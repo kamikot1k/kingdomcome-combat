@@ -15,8 +15,12 @@ public final class LegacyItemNbt {
     }
 
     public static void edit(ItemStack stack, Consumer<NbtCompound> editor) {
-        if (stack != null && editor != null) {
-            editor.accept(stack.getOrCreateNbt());
+        if (stack == null || stack.isEmpty() || editor == null) {
+            return;
         }
+        NbtCompound current = stack.getNbt();
+        NbtCompound updated = current == null ? new NbtCompound() : current.copy();
+        editor.accept(updated);
+        stack.setNbt(updated.isEmpty() ? null : updated);
     }
 }

@@ -105,6 +105,15 @@ public class KingdomComeCombatClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		ParticleFactoryRegistry.getInstance().register(ModParticles.COMBAT_SPARK, CombatSparkParticle.Factory::new);
+		ParticleFactoryRegistry.getInstance().register(ModParticles.BLOOD_SPARK, BloodSparkParticle.Factory::new);
+		ParticleFactoryRegistry.getInstance().register(ModParticles.BLOOD_DROP, BloodDropParticle.Factory::new);
+		ParticleFactoryRegistry.getInstance().register(ModParticles.BLOOD_MIST, BloodMistParticle.Factory::new);
+		ParticleFactoryRegistry.getInstance().register(ModParticles.BLOOD_TRACE, BloodTraceParticle.Factory::new);
+		initializeClient();
+	}
+
+	public void initializeClient() {
 		com.kingdomcomecombat.item.ModItems.setClientLanguageSupplier(() ->
 				MinecraftClient.getInstance().getLanguageManager().getLanguage());
 		CombatClientConfig.load();
@@ -121,11 +130,6 @@ public class KingdomComeCombatClient implements ClientModInitializer {
 		CombatCollisionDebugRenderer.register();
 		ClientAttackHitReporter.register();
 		BladeTrailRenderer.register();
-		ParticleFactoryRegistry.getInstance().register(ModParticles.COMBAT_SPARK, CombatSparkParticle.Factory::new);
-		ParticleFactoryRegistry.getInstance().register(ModParticles.BLOOD_SPARK, BloodSparkParticle.Factory::new);
-		ParticleFactoryRegistry.getInstance().register(ModParticles.BLOOD_DROP, BloodDropParticle.Factory::new);
-		ParticleFactoryRegistry.getInstance().register(ModParticles.BLOOD_MIST, BloodMistParticle.Factory::new);
-		ParticleFactoryRegistry.getInstance().register(ModParticles.BLOOD_TRACE, BloodTraceParticle.Factory::new);
 		EntityRendererRegistry.register(ModEntities.HAND_CANNON_BULLET, HandCannonBulletRenderer::new);
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
 				resetConnectionScopedState());

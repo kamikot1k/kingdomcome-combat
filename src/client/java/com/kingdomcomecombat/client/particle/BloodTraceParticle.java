@@ -25,7 +25,9 @@ public final class BloodTraceParticle extends SpriteBillboardParticle {
         this.setBoundingBoxSpacing(0.01F, 0.01F);
         this.setColor(1.0F, 1.0F, 1.0F);
         this.setAlpha(0.34F);
-        this.setSprite(spriteProvider);
+        ParticleSpriteGuard.select(this, () -> {
+            this.setSprite(spriteProvider);
+        });
     }
 
     @Override
@@ -51,8 +53,9 @@ public final class BloodTraceParticle extends SpriteBillboardParticle {
                 double velocityY,
                 double velocityZ
         ) {
-            return new BloodTraceParticle(world, x, y, z,
+            BloodTraceParticle particle = new BloodTraceParticle(world, x, y, z,
                     velocityX, velocityY, velocityZ, spriteProvider);
+            return particle.isAlive() ? particle : null;
         }
     }
 }

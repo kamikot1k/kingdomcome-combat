@@ -105,6 +105,7 @@ def needsNewEntityAccessors = targetVersionIndex >= entityAccessorRenameIndex
 def needs12111Apis = targetMinecraft == "1.21.11"
 def needsCommandRendererApis = targetVersionIndex >= minecraftVersionOrder.indexOf("1.21.10")
 def needs1201Apis = targetMinecraft == "1.20.1"
+def usesExternalPal1201 = needs1201Apis && providers.gradleProperty("forge1201").isPresent()
 
 configurations {
 	palCore1201Sources
@@ -204,6 +205,7 @@ if (providers.gradleProperty("target_mc").isPresent() && (needsLegacyNbt || need
 		inputs.property("needs12111Apis", needs12111Apis)
 		inputs.property("needsCommandRendererApis", needsCommandRendererApis)
 		inputs.property("needs1201Apis", needs1201Apis)
+		inputs.property("usesExternalPal1201", usesExternalPal1201)
 		outputs.dirs(generatedMain, generatedClient)
 			doLast {
 			delete generatedMain, generatedClient
@@ -305,6 +307,15 @@ if (providers.gradleProperty("target_mc").isPresent() && (needsLegacyNbt || need
 						: kingdomComeCombatTransform1219(line, needs12111Apis) }
 			}
 			if (needsPre1215Apis) {
+				if (needs1201Apis) {
+					// The compatibility replacements below use LF even on Windows checkouts.
+					[generatedMain, generatedClient].each { directory ->
+						fileTree(directory).matching { include "**/*.java" }.each { File file ->
+							String source = file.getText("UTF-8")
+							if (source.contains("\r\n")) file.setText(source.replace("\r\n", "\n"), "UTF-8")
+						}
+					}
+				}
 				patchLegacy1211Sources(generatedMain.get().asFile)
 				patchLegacy1211ClientSources(generatedClient.get().asFile)
 			}
@@ -319,10 +330,12 @@ if (providers.gradleProperty("target_mc").isPresent() && (needsLegacyNbt || need
 				}
 				copy {
 					from "src/compat/1201/client"
+					if (usesExternalPal1201) exclude "com/zigythebird/playeranim/Legacy1201PalBootstrap.java"
 					into generatedClient
 				}
 				patch1201Sources(generatedMain.get().asFile)
 				patch1201ClientSources(generatedClient.get().asFile)
+				if (usesExternalPal1201) patchForgeAnimationSources(generatedClient.get().asFile)
 			}
 			if (targetMinecraft == "1.21") {
 				File hardshipEffects = new File(generatedMain.get().asFile,
@@ -361,7 +374,7 @@ if (providers.gradleProperty("target_mc").isPresent() && (needsLegacyNbt || need
 			? [generatedMain, file("src/compat/12111/java")]
 			: [generatedMain])
 	sourceSets.client.java.setSrcDirs(needs1201Apis
-			? [generatedClient, generatedPal1201]
+			? (usesExternalPal1201 ? [generatedClient] : [generatedClient, generatedPal1201])
 			: (needsLegacyNbt
 			? [generatedClient, file("src/compat/legacy/java")]
 			: (needs12111Apis
@@ -372,7 +385,7 @@ if (providers.gradleProperty("target_mc").isPresent() && (needsLegacyNbt || need
 	}
 	tasks.named("compileJava").configure { dependsOn "generateVersionCompatSources" }
 	tasks.named("compileClientJava").configure { dependsOn "generateVersionCompatSources" }
-	if (needs1201Apis) {
+	if (needs1201Apis && !usesExternalPal1201) {
 		tasks.named("compileClientJava").configure { dependsOn "generatePal1201Backport" }
 		sourceSets.client.resources.srcDir generatedPal1201Resources
 		tasks.named("processClientResources").configure { dependsOn "generatePal1201Backport" }
@@ -821,6 +834,7 @@ void patch1201Sources(File generatedMain) {
 	fileTree(generatedMain).matching { include "**/*.java" }.files.each { file ->
 		if (file.path.replace('\\', '/').contains('/network/legacy/')) return
 		file.setText(file.getText("UTF-8")
+				.replace("\r\n", "\n")
 				.replace("import net.minecraft.component.DataComponentTypes;\n", "")
 				.replace("import net.minecraft.component.type.NbtComponent;", "import net.minecraft.nbt.NbtCompound;\nimport com.kingdomcomecombat.compat.LegacyItemNbt;")
 				.replace("import net.minecraft.component.type.ItemEnchantmentsComponent;", "import com.kingdomcomecombat.compat.LegacyItemEnchantments;")
@@ -834,8 +848,6 @@ void patch1201Sources(File generatedMain) {
 				.replace("NbtComponent.set(DataComponentTypes.CUSTOM_DATA, stack,", "LegacyItemNbt.edit(stack,")
 				.replace("customData.copyNbt()", "customData")
 				.replace("data.copyNbt()", "data")
-				.replace("import net.minecraft.advancement.AdvancementEntry;", "import net.minecraft.advancement.Advancement;")
-				.replace("AdvancementEntry advancement", "Advancement advancement")
 				.replace("import net.minecraft.network.RegistryByteBuf;", "import net.minecraft.network.PacketByteBuf;")
 				.replace("import net.minecraft.network.codec.PacketCodec;", "import com.kingdomcomecombat.network.legacy.LegacyPacketCodec;")
 				.replace("import net.minecraft.network.packet.CustomPayload;", "import com.kingdomcomecombat.network.legacy.LegacyCustomPayload;")
@@ -867,11 +879,38 @@ void patch1201Sources(File generatedMain) {
 				.replace("EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL", "EntityAttributeModifier.Operation.MULTIPLY_TOTAL")
 				.replace("modifier.value()", "modifier.getValue()")
 				.replace("modifier.operation()", "modifier.getOperation()")
-				.replace("DataTracker.Builder builder, CallbackInfo ci", "CallbackInfo ci")
-				.replace("builder.add(", "((net.minecraft.entity.Entity) (Object) this).getDataTracker().startTracking(")
-				.replace("protected void initDataTracker(net.minecraft.entity.data.DataTracker.Builder builder)", "protected void initDataTracker()")
 				.replace("LegacyLegacy", "Legacy"), "UTF-8")
 	}
+
+	[
+			"combat/PlayerComboProgress.java",
+			"hardship/HardshipSelectionState.java",
+			"passive/PlayerPassiveSkillProgress.java"
+	].each { path ->
+		File file = new File(generatedMain, "com/kingdomcomecombat/${path}")
+		file.setText(file.getText("UTF-8").replace("AdvancementEntry", "Advancement"), "UTF-8")
+	}
+
+	[
+			"mixin/EnderDragonBossMixin.java",
+			"mixin/LivingEntityBloodiedBodyMixin.java",
+			"mixin/PersistentProjectileStableGravityMixin.java"
+	].each { path ->
+		File file = new File(generatedMain, "com/kingdomcomecombat/${path}")
+		file.setText(file.getText("UTF-8")
+				.replace('method = "initDataTracker"', 'method = "initDataTracker()V"')
+				.replace("DataTracker.Builder builder, CallbackInfo ci", "CallbackInfo ci")
+				.replace("builder.add(", "((net.minecraft.entity.Entity) (Object) this).getDataTracker().startTracking("), "UTF-8")
+	}
+	File bullet = new File(generatedMain, "com/kingdomcomecombat/entity/HandCannonBulletEntity.java")
+	bullet.setText(bullet.getText("UTF-8")
+			.replace("initDataTracker(net.minecraft.entity.data.DataTracker.Builder builder)", "initDataTracker()")
+			.replace('this.damage = view.getDouble("damage");',
+					'this.damage = view.contains("damage", net.minecraft.nbt.NbtElement.NUMBER_TYPE) ? view.getDouble("damage") : 2.0;'), "UTF-8")
+	File dragon = new File(generatedMain, "com/kingdomcomecombat/mixin/EnderDragonBossMixin.java")
+	dragon.setText(dragon.getText("UTF-8").replace(
+			'@Inject(method = "clampScale", at = @At("HEAD"), cancellable = true)',
+			'@Inject(method = "clampScale", at = @At("HEAD"), cancellable = true, require = 0)'), "UTF-8")
 
 	File dataReload = new File(generatedMain, "com/kingdomcomecombat/data/CombatDataReloadListener.java")
 	if (dataReload.exists()) {
@@ -1023,6 +1062,36 @@ void patch1201Sources(File generatedMain) {
 		bloodied.setText(text, "UTF-8")
 	}
 
+	File armorSlot = new File(generatedMain, "com/kingdomcomecombat/mixin/ArmorSlotBandageMixin.java")
+	armorSlot.setText(armorSlot.getText("UTF-8")
+			.replace('net.minecraft.screen.slot.ArmorSlot', 'net.minecraft.screen.PlayerScreenHandler$1')
+			.replace("import org.spongepowered.asm.mixin.Final;\n", "")
+			.replace("import org.spongepowered.asm.mixin.Shadow;\n", "")
+			.replace("    @Shadow\n    @Final\n    private EquipmentSlot equipmentSlot;\n\n", "")
+			.replace("equipmentSlot != EquipmentSlot.FEET",
+					"((net.minecraft.screen.slot.Slot) (Object) this).getIndex() != EquipmentSlot.FEET.getOffsetEntitySlotId(36)"), "UTF-8")
+
+	File coatingUse = new File(generatedMain, "com/kingdomcomecombat/mixin/ItemStackPotionCoatingMixin.java")
+	coatingUse.setText(coatingUse.getText("UTF-8")
+			.replace("import net.minecraft.entity.LivingEntity;\n", "")
+			.replace("import net.minecraft.server.network.ServerPlayerEntity;\n", "")
+			.replace("            LivingEntity user,\n", "")
+			.replace("user instanceof ServerPlayerEntity player && PotionCoatingHandler.isActivelyCoating(player, stack)",
+					"PotionCoatingHandler.hasActiveAnimationMarker(stack)"), "UTF-8")
+
+	File durability = new File(generatedMain, "com/kingdomcomecombat/mixin/ItemStackHardshipDurabilityMixin.java")
+	durability.setText(durability.getText("UTF-8")
+			.replace("import net.minecraft.entity.EquipmentSlot;\n", "")
+			.replace("Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/entity/EquipmentSlot;)V",
+					"Lnet/minecraft/entity/LivingEntity;Ljava/util/function/Consumer;)V")
+			.replace("LivingEntity entity, EquipmentSlot slot", "LivingEntity entity, java.util.function.Consumer<LivingEntity> onBreak")
+			.replace('''        boolean armor = slot == EquipmentSlot.HEAD || slot == EquipmentSlot.CHEST
+                || slot == EquipmentSlot.LEGS || slot == EquipmentSlot.FEET;
+        return HardshipEffects.scaleDurabilityDamage(player, amount, armor);''', '''        for (ItemStack equipped : player.getArmorItems()) {
+            if (equipped == (Object) this) return HardshipEffects.scaleDurabilityDamage(player, amount, true);
+        }
+        return HardshipEffects.scaleDurabilityDamage(player, amount, false);'''), "UTF-8")
+
 	File injuryTicker = new File(generatedMain, "com/kingdomcomecombat/injury/InjuryTicker.java")
 	if (injuryTicker.exists()) {
 		injuryTicker.setText(injuryTicker.getText("UTF-8")
@@ -1084,20 +1153,24 @@ void patch1201Sources(File generatedMain) {
 	if (recipe.exists()) {
 		String text = recipe.getText("UTF-8")
 				.replace("import net.minecraft.component.ComponentType;\n", "")
+				.replace("import net.minecraft.item.Item;\n", "")
+				.replace("    private static final Identifier MODONOMICON_BOOK_ID_COMPONENT = new Identifier(\"modonomicon\", \"book_id\");\n", "")
 				.replace("import net.minecraft.recipe.input.CraftingRecipeInput;", "import net.minecraft.inventory.RecipeInputInventory;")
 				.replace("import net.minecraft.registry.RegistryWrapper;", "import net.minecraft.registry.DynamicRegistryManager;")
 				.replace("public CombatManualRecipe(CraftingRecipeCategory category) {\n        super(category);", "public CombatManualRecipe(Identifier id, CraftingRecipeCategory category) {\n        super(id, category);")
 				.replace("matches(CraftingRecipeInput input, World world)", "matches(RecipeInputInventory input, World world)")
+				.replace("        return foundBook && foundSword;", "        return foundBook && foundSword && Registries.ITEM.containsId(MODONOMICON_RED_ID);")
 				.replace("for (ItemStack stack : input.getStacks()) {", "for (int slot = 0; slot < input.size(); slot++) {\n            ItemStack stack = input.getStack(slot);")
 				.replace("craft(CraftingRecipeInput input, RegistryWrapper.WrapperLookup registries)", "craft(RecipeInputInventory input, DynamicRegistryManager registries)")
 		int createStart = text.indexOf("    private static ItemStack createManualStack() {")
 		int classEnd = text.lastIndexOf("}")
 		if (createStart >= 0 && classEnd > createStart) {
 			text = text.substring(0, createStart) + '''    private static ItemStack createManualStack() {
-        Item item = Registries.ITEM.get(MODONOMICON_RED_ID);
-        ItemStack stack = new ItemStack(item);
-        stack.getOrCreateNbt().putString("modonomicon:book_id", COMBAT_MANUAL_ID.toString());
-        return stack;
+        return Registries.ITEM.getOrEmpty(MODONOMICON_RED_ID).map(item -> {
+            ItemStack stack = new ItemStack(item);
+            stack.getOrCreateNbt().putString("modonomicon:book_id", COMBAT_MANUAL_ID.toString());
+            return stack;
+        }).orElse(ItemStack.EMPTY);
     }
 ''' + text.substring(classEnd)
 		}
@@ -1119,7 +1192,7 @@ void patch1201Sources(File generatedMain) {
 				.replace("stack.set(DataComponentTypes.CUSTOM_NAME,", "stack.setCustomName(")
 				.replace("tippedArrows.set(DataComponentTypes.CUSTOM_NAME,", "tippedArrows.setCustomName(")
 				.replace("LegacyPotionContents potionContents = stack.get(DataComponentTypes.POTION_CONTENTS);", "LegacyPotionContents potionContents = LegacyPotionContents.from(stack);")
-				.replace("stack.remove(DataComponentTypes.POTION_CONTENTS);", "stack.getOrCreateNbt().remove(\"Potion\");\n            stack.getOrCreateNbt().remove(\"CustomPotionEffects\");")
+				.replace("stack.remove(DataComponentTypes.POTION_CONTENTS);", "LegacyPotionContents.removeFrom(stack);")
 		int dragonMethod = text.indexOf("    public static boolean isDragonBreathArrow(Entity projectile) {")
 		int createDragon = text.indexOf("    public static ItemStack createDragonBreathArrowStack", dragonMethod)
 		if (dragonMethod >= 0 && createDragon > dragonMethod) {
@@ -1186,26 +1259,146 @@ void patch1201Sources(File generatedMain) {
 	File witherSkull = new File(generatedMain, "com/kingdomcomecombat/mixin/WitherSkullDefenseMixin.java")
 	if (witherSkull.exists()) {
 		witherSkull.setText(witherSkull.getText("UTF-8")
-				.replace("((WitherSkullEntity) (Object) this).accelerationPower *= 1.12;", "WitherSkullEntity skull = (WitherSkullEntity) (Object) this;\n            skull.setVelocity(skull.getVelocity().multiply(1.12));"), "UTF-8")
+				.replace("import net.minecraft.util.math.Vec3d;\n", "")
+				.replace("Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/util/math/Vec3d;)V", "Lnet/minecraft/entity/LivingEntity;DDD)V")
+				.replace("            Vec3d direction,", "            double directionX, double directionY, double directionZ,")
+				.replace("((WitherSkullEntity) (Object) this).accelerationPower *= 1.12;", '''WitherSkullEntity skull = (WitherSkullEntity) (Object) this;
+            skull.powerX *= 1.12;
+            skull.powerY *= 1.12;
+            skull.powerZ *= 1.12;'''), "UTF-8")
 	}
+
+	File skeletonAim = new File(generatedMain, "com/kingdomcomecombat/mixin/SkeletonBodyAimMixin.java")
+	skeletonAim.setText(skeletonAim.getText("UTF-8")
+			.replace('method = "shootAt"', 'method = "attack(Lnet/minecraft/entity/LivingEntity;F)V"'), "UTF-8")
+
+	File projectileKnockback = new File(generatedMain, "com/kingdomcomecombat/mixin/PersistentProjectileKnockbackMixin.java")
+	projectileKnockback.setText(projectileKnockback.getText("UTF-8")
+			.replace("import net.minecraft.entity.damage.DamageSource;\n", "")
+			.replace("import org.spongepowered.asm.mixin.injection.Inject;",
+					"import com.llamalad7.mixinextras.injector.wrapoperation.Operation;\nimport com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;")
+			.replace("import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;\n", "")
+			.replace('''    @Inject(method = "knockback", at = @At("HEAD"), cancellable = true)
+    private void kingdomcomecombat$cancelProjectileKnockbackWithoutImpact(
+            LivingEntity target,
+            DamageSource source,
+            CallbackInfo ci
+    ) {''', '''    @WrapOperation(method = "onEntityHit", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/entity/LivingEntity;addVelocity(DDD)V"))
+    private void kingdomcomecombat$cancelProjectileKnockbackWithoutImpact(
+            LivingEntity target, double x, double y, double z, Operation<Void> addVelocity
+    ) {''')
+			.replace('''        if (!(projectile.getWorld() instanceof ServerWorld world)
+                || !ProjectileImpactHandler.hasImpactKnockback(world, projectile, target)) {
+            ci.cancel();''', '''        if (projectile.getWorld() instanceof ServerWorld world
+                && ProjectileImpactHandler.hasImpactKnockback(world, projectile, target)) {
+            addVelocity.call(target, x, y, z);'''), "UTF-8")
 
 	File stableProjectile = new File(generatedMain, "com/kingdomcomecombat/mixin/PersistentProjectileStableGravityMixin.java")
 	if (stableProjectile.exists()) {
-		stableProjectile.setText(stableProjectile.getText("UTF-8")
-				.replace("ItemStack weaponStack = projectile.getWeaponStack();", "ItemStack weaponStack = projectile.getOwner() instanceof net.minecraft.entity.LivingEntity owner ? owner.getMainHandStack() : ItemStack.EMPTY;"), "UTF-8")
+		String text = stableProjectile.getText("UTF-8")
+				.replace("import net.minecraft.item.ItemStack;", "import net.minecraft.nbt.NbtCompound;")
+				.replace("import net.minecraft.util.Identifier;\n", "")
+				.replace("import com.kingdomcomecombat.KingdomComeCombat;\n", "")
+				.replace("import com.kingdomcomecombat.compat.LegacyItemEnchantments;\n", "")
+				.replace('''    private static final Identifier KINGDOMCOMECOMBAT_STABLE_ID =
+            new Identifier(KingdomComeCombat.MOD_ID, "stable");''',
+						'    private static final String KINGDOMCOMECOMBAT_STABLE_NBT = "kingdom_come_combat:stable_level";')
+				.replace("import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;",
+						"import org.spongepowered.asm.mixin.injection.Constant;\nimport org.spongepowered.asm.mixin.injection.ModifyConstant;")
+				.replace('@Inject(method = "getGravity", at = @At("RETURN"), cancellable = true)',
+						'@ModifyConstant(method = "tick", constant = @Constant(doubleValue = (double) 0.05F))')
+				.replace("void kingdomcomecombat\$reduceStableGravity(CallbackInfoReturnable<Double> cir)", "double kingdomcomecombat\$reduceStableGravity(double gravity)")
+				.replace('''int stableLevel = Math.max(
+                kingdomcomecombat$getStableLevel(),
+                kingdomcomecombat$stableLevelFromWeapon()
+        );''', 'int stableLevel = kingdomcomecombat$getStableLevel();')
+				.replace("if (stableLevel <= 0) {\n            return;", "if (stableLevel <= 0) {\n            return gravity;")
+				.replace("cir.setReturnValue(cir.getReturnValueD() * multiplier);", "return gravity * multiplier;")
+		int weaponLookup = text.indexOf('    @Unique\n    private int kingdomcomecombat$stableLevelFromWeapon()')
+		text = text.substring(0, weaponLookup) + '''    @Inject(method = "writeCustomDataToNbt", at = @At("TAIL"))
+    private void kingdomcomecombat$writeStableLevel(NbtCompound nbt, CallbackInfo ci) {
+        int level = kingdomcomecombat$getStableLevel();
+        if (level > 0) nbt.putInt(KINGDOMCOMECOMBAT_STABLE_NBT, level);
+    }
+
+    @Inject(method = "readCustomDataFromNbt", at = @At("TAIL"))
+    private void kingdomcomecombat$readStableLevel(NbtCompound nbt, CallbackInfo ci) {
+        kingdomcomecombat$setStableLevel(nbt.getInt(KINGDOMCOMECOMBAT_STABLE_NBT));
+    }
+}
+'''
+		stableProjectile.setText(text, "UTF-8")
 	}
 
 	File bowRapid = new File(generatedMain, "com/kingdomcomecombat/mixin/BowRapidFireMixin.java")
 	if (bowRapid.exists()) {
 		bowRapid.setText(bowRapid.getText("UTF-8")
-				.replace("ItemStack weapon = projectile instanceof net.minecraft.entity.projectile.PersistentProjectileEntity persistent\n                ? persistent.getWeaponStack()\n                : shooter.getActiveItem();", "ItemStack weapon = shooter.getMainHandStack();")
+				.replace("import net.minecraft.entity.projectile.ProjectileEntity;", "import net.minecraft.entity.Entity;")
+				.replace('''    @Inject(method = "shoot", at = @At("TAIL"))
+    private void kingdomcomecombat$applyProjectileSpeed(
+            LivingEntity shooter,
+            ProjectileEntity projectile,
+            int index,
+            float speed,
+            float divergence,
+            float yaw,
+            LivingEntity target,
+            org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci
+    ) {''', '''    @WrapOperation(method = "onStoppedUsing", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/World;spawnEntity(Lnet/minecraft/entity/Entity;)Z"))
+    private boolean kingdomcomecombat$applyProjectileSpeed(
+            World world, Entity projectile, Operation<Boolean> spawn,
+            ItemStack weapon, World shootingWorld, LivingEntity shooter, int remainingUseTicks
+    ) {''')
+				.replace('''        ItemStack weapon = projectile instanceof net.minecraft.entity.projectile.PersistentProjectileEntity persistent
+                ? persistent.getWeaponStack()
+                : shooter.getActiveItem();
+''', "")
+				.replace("        projectile.setVelocity(projectile.getVelocity().multiply(multiplier));",
+						"        projectile.setVelocity(projectile.getVelocity().multiply(multiplier));\n        return spawn.call(world, projectile);")
 				.replace("stack.getMaxUseTime(user)", "stack.getMaxUseTime()"), "UTF-8")
 	}
 
 	File crossbow = new File(generatedMain, "com/kingdomcomecombat/mixin/CrossbowStableProjectileMixin.java")
 	if (crossbow.exists()) {
 		crossbow.setText(crossbow.getText("UTF-8")
-				.replace("persistentProjectile.getWeaponStack()", "shooter.getMainHandStack()"), "UTF-8")
+				.replace("import net.minecraft.entity.LivingEntity;", '''import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.util.Hand;''')
+				.replace("            LivingEntity user,\n            CallbackInfoReturnable<Integer> cir", "            CallbackInfoReturnable<Integer> cir")
+				.replace('method = "createArrowEntity"', 'method = "createArrow"')
+				.replace('void kingdomcomecombat$markStableCrossbowProjectile(', 'static void kingdomcomecombat$markStableCrossbowProjectile(')
+				.replace("            boolean critical,\n            CallbackInfoReturnable<ProjectileEntity> cir", "            CallbackInfoReturnable<PersistentProjectileEntity> cir")
+				.replace('''    @Inject(method = "shoot", at = @At("TAIL"))
+    private void kingdomcomecombat$increasePowerfulProjectileSpeed(
+            LivingEntity shooter,
+            ProjectileEntity projectile,
+            int index,
+            float speed,
+            float divergence,
+            float yaw,
+            LivingEntity target,
+            org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci
+    ) {''', '''    @WrapOperation(method = "shoot", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/World;spawnEntity(Lnet/minecraft/entity/Entity;)Z"))
+    private static boolean kingdomcomecombat$spawnCrossbowProjectile(
+            World world, Entity projectile, Operation<Boolean> spawn,
+            World shootingWorld, LivingEntity shooter, Hand hand, ItemStack weapon,
+            ItemStack ammunition, float soundPitch, boolean creative, float speed, float divergence, float yaw
+    ) {
+        kingdomcomecombat$increasePowerfulProjectileSpeed(shooter, projectile, weapon, yaw);
+        return spawn.call(world, projectile);
+    }
+
+    private static void kingdomcomecombat$increasePowerfulProjectileSpeed(
+            LivingEntity shooter, Entity projectile, ItemStack weapon, float yaw
+    ) {''')
+				.replace("projectile instanceof PersistentProjectileEntity persistentProjectile", "projectile instanceof PersistentProjectileEntity")
+				.replace("RangedWeaponAttributesRegistry.get(persistentProjectile.getWeaponStack())", "RangedWeaponAttributesRegistry.get(weapon)")
+				.replace("        ItemStack weapon = persistentProjectile.getWeaponStack();\n", ""), "UTF-8")
 	}
 
 	File critTrail = new File(generatedMain, "com/kingdomcomecombat/mixin/PersistentProjectileCritTrailMixin.java")
@@ -1262,9 +1455,48 @@ void patch1201Sources(File generatedMain) {
 	}
 }
 
+// The Forge port supplies its own playerAnimator layer and resource-pack bridge.
+void patchForgeAnimationSources(File generatedClient) {
+	File client = new File(generatedClient, "com/kingdomcomecombat/client")
+	File entry = new File(client, "KingdomComeCombatClient.java")
+	entry.setText(entry.getText("UTF-8")
+			.replace("import com.zigythebird.playeranim.animation.PlayerAnimResources;", "")
+			.replaceAll(/(?s)@Override\s+public Collection<Identifier> getFabricDependencies\(\)\s*\{[^}]*}\s*/, ""), "UTF-8")
+
+	File animation = new File(client, "animation/CombatAnimationClient.java")
+	String source = animation.getText("UTF-8")
+			.replaceAll(/(?m)^import com\.zigythebird\..*;\r?\n/, "")
+			.replace("import com.kingdomcomecombat.client.compat.FirstPersonRenderCompat;", """import com.kingdomcomecombat.client.compat.FirstPersonRenderCompat;
+import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationAccess;
+import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationFactory;""")
+			.replace("PlayerAnimationController", "CombatAnimationLayer")
+			.replaceAll(/(?s)CombatAnimationLayer controller = new CombatAnimationLayer\(.*?return controller;/,
+					"return new CombatAnimationLayer(() -> shouldUseSpecialFirstPerson(player));")
+			.replaceAll(/PlayerAnimationAccess\.getPlayerAnimationLayer\(\s*player,\s*layerId\s*\)/,
+					"PlayerAnimationAccess.getPlayerAssociatedData(player).get(layerId)")
+			.replaceAll(/(?s)try \{\s*AbstractFadeModifier fadeModifier =\s*.*?catch \(Exception e\) \{[^}]*}/,
+					"controller.play(animation, fadeTicks, 0.0F);")
+			.replace("controller.triggerAnimation(HAND_CANNON_RELOAD, startOffsetSeconds)",
+					"controller.play(HAND_CANNON_RELOAD, 0, startOffsetSeconds)")
+			.replaceAll(/(?m)^    private static SpeedModifier (combat|block)SpeedModifier = null;\r?\n/, "")
+			.replaceAll(/(?s)if \(Math\.abs\(speed - 1\.0F\) < 0\.001F\) \{\s*if \((combat|block)SpeedModifier != null\).*?\1SpeedModifier\.speed = speed;/,
+					"controller.setSpeed(speed);")
+			.replaceAll(/(?s)RemoteSpeedControl current = REMOTE_SPEED_CONTROLS.get\(uuid\);.*?current.modifier\(\).speed = [^;]+;/,
+					"""CombatAnimationLayer previous = REMOTE_SPEED_CONTROLS.put(uuid, controller);
+        if (previous != null && previous != controller) {
+            previous.setSpeed(1.0F);
+        }
+        controller.setSpeed(ClientEntityGeckoAnimationState.playbackSpeed(player.getId()));""")
+			.replaceAll(/entry.getValue\(\).modifier\(\).speed =\s*([^;]+);/, 'entry.getValue().setSpeed($1);')
+			.replaceAll(/(?s)    private record RemoteSpeedControl\(.*?\)\s*\{\s*}/, "")
+			.replace("UUID, RemoteSpeedControl>", "UUID, CombatAnimationLayer>")
+	animation.setText(source, "UTF-8")
+}
+
 void patch1201ClientSources(File generatedClient) {
 	fileTree(generatedClient).matching { include "**/*.java" }.files.each { file ->
 		file.setText(file.getText("UTF-8")
+				.replace("\r\n", "\n")
 				.replace("import net.minecraft.component.DataComponentTypes;\n", "")
 				.replace("import net.minecraft.component.type.AttributeModifiersComponent;", "import com.kingdomcomecombat.compat.LegacyAttributeModifiers;")
 				.replace("import net.minecraft.component.type.ItemEnchantmentsComponent;", "import com.kingdomcomecombat.compat.LegacyItemEnchantments;")
@@ -1367,6 +1599,12 @@ void patch1201ClientSources(File generatedClient) {
         }
     }
 }'''), "UTF-8")
+	}
+	["LegacyAnimalModelFirstPersonHeadEquipmentMixin", "ModelPartHeadTrackingMixin"].each { name ->
+		File mixin = new File(generatedClient, "com/kingdomcomecombat/mixin/client/${name}.java")
+		mixin.setText(mixin.getText("UTF-8")
+				.replace("Lnet/minecraft/client/render/VertexConsumer;III)V", "Lnet/minecraft/client/render/VertexConsumer;IIFFFF)V")
+				.replace("            int color,\n", "            float red, float green, float blue, float alpha,\n"), "UTF-8")
 	}
 
 	File illagerArmor = new File(generatedClient, "com/kingdomcomecombat/client/render/LegacyIllagerArmorFeatureRenderer.java")
@@ -2124,7 +2362,7 @@ dependencies {
 					? "libs/PlayerAnimationLibFabric-1.1.3+mc.1.21.9.jar"
 					: "libs/PlayerAnimationLibFabric-1.1.2+mc.1.21.8.jar")))
 		modRuntimeOnly files("libs/mochafloats-4.0.1.jar")
-	} else {
+	} else if (!usesExternalPal1201) {
 		def mocha1201 = implementation("com.zigythebird:mochafloats:4.1.0")
 		def javassist1201 = implementation("org.javassist:javassist:3.30.2-GA")
 		include mocha1201
@@ -2137,9 +2375,9 @@ dependencies {
 	}
 	// The compile-only jar supplies the stable API. The launcher provides the
 	// Minecraft-specific runtime build (2.7.1 on 1.21.8).
-	if (targetMinecraft == "1.20.1" || targetMinecraft == "1.21.1") {
+	if (!usesExternalPal1201 && (targetMinecraft == "1.20.1" || targetMinecraft == "1.21.1")) {
 		modCompileOnly files("libs/geckolib-fabric-1.21.7-5.2.1.jar")
-	} else {
+	} else if (!usesExternalPal1201) {
 		modImplementation files(targetMinecraft == "1.21.11"
 				? "libs/geckolib-fabric-1.21.11-5.4.5.jar"
 				: (targetMinecraft == "1.21.10"
@@ -2169,8 +2407,18 @@ processResources {
 		}
 	}
 	if (needs1201Apis) {
-		filesMatching(["kingdom_come_combat.mixins.json", "kingdom_come_combat.client.mixins.json"]) {
+		filesMatching("kingdom_come_combat.mixins.json") {
 			filter { String line -> line.replace('"compatibilityLevel": "JAVA_21"', '"compatibilityLevel": "JAVA_17"') }
+		}
+		filesMatching("data/kingdom_come_combat/tags/item/vanilla_maces.json") {
+			filter { String line -> line.replace('"minecraft:mace"', '{"id": "minecraft:mace", "required": false}') }
+		}
+		filesMatching(["data/kingdom_come_combat/advancement/**/*.json", "data/kingdom_come_combat/recipe/*.json",
+				"data/*/tags/item/**/*.json", "data/*/tags/entity_type/**/*.json"]) {
+			path = path.replace('/advancement/', '/advancements/')
+					.replace('/recipe/', '/recipes/')
+					.replace('/tags/item/', '/tags/items/')
+					.replace('/tags/entity_type/', '/tags/entity_types/')
 		}
 	}
 	if (needs12111Apis) {
@@ -2240,10 +2488,11 @@ processResources {
 					? [tag: ingredient.substring(1)]
 					: [item: ingredient]
 		}
+		def json = new groovy.json.JsonSlurper()
 		fileTree(destinationDir) {
-			include "data/kingdom_come_combat/recipe/*.json"
+			include needs1201Apis ? "data/kingdom_come_combat/recipes/*.json" : "data/kingdom_come_combat/recipe/*.json"
 		}.each { File recipeFile ->
-			def recipe = new groovy.json.JsonSlurper().parse(recipeFile)
+			def recipe = json.parse(recipeFile)
 			if (recipe.key instanceof Map) {
 				recipe.key.replaceAll { key, value -> ingredientObject(value) }
 			}
@@ -2253,8 +2502,21 @@ processResources {
 			["template", "base", "addition"].each { field ->
 				if (recipe[field] instanceof String) recipe[field] = ingredientObject(recipe[field])
 			}
+			if (needs1201Apis && recipe.result instanceof Map && recipe.result.containsKey('id')) {
+				recipe.result.item = recipe.result.remove('id')
+			}
 			recipeFile.setText(groovy.json.JsonOutput.prettyPrint(
 					groovy.json.JsonOutput.toJson(recipe)) + "\n", "UTF-8")
+		}
+		if (needs1201Apis) {
+			fileTree(destinationDir).matching { include "data/kingdom_come_combat/advancements/**/*.json" }.each { File file ->
+				def advancement = json.parse(file)
+				def icon = advancement.display?.icon
+				if (icon instanceof Map && icon.containsKey('id')) {
+					icon.item = icon.remove('id')
+					file.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(advancement)) + "\n", "UTF-8")
+				}
+			}
 		}
 	}
 }
@@ -2312,6 +2574,12 @@ tasks.named("processClientResources").configure {
 	// to legacy renderer hooks. Track the target so a later 1.21.7+ run cannot
 	// reuse that filtered output from Gradle's task cache.
 	inputs.property "target_minecraft", targetMinecraft
+	if (needs1201Apis) {
+		inputs.property "mixin_java_compatibility", "JAVA_17"
+		filesMatching("kingdom_come_combat.client.mixins.json") {
+			filter { String line -> line.replace('"compatibilityLevel": "JAVA_21"', '"compatibilityLevel": "JAVA_17"') }
+		}
+	}
 	if (needs12111Apis) {
 		filesMatching("kingdom_come_combat.client.mixins.json") {
 			filter { String line -> line.contains('"MinecraftClientTridentUseMixin",')

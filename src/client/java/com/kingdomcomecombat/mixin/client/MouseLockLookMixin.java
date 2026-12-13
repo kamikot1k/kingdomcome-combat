@@ -19,7 +19,7 @@ public class MouseLockLookMixin {
     private double cursorDeltaY;
 
     @Inject(method = "updateMouse", at = @At("HEAD"), cancellable = true)
-    private void kingdomcomecombat$lockFirstPersonLook(double timeDelta, CallbackInfo ci) {
+    private void kingdomcomecombat$lockFirstPersonLook(CallbackInfo ci) {
         CombatInputClient.acceptRawMouseDelta(cursorDeltaX, cursorDeltaY);
         if (LockOnState.isHardLocked()
                 && !LockOnState.delayedClearPending()

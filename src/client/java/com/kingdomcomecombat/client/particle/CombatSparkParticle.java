@@ -31,7 +31,9 @@ public class CombatSparkParticle extends SpriteBillboardParticle {
         this.setBoundingBoxSpacing(0.012F, 0.012F);
         this.setColor(1.0F, 0.84F, 0.16F);
         this.setAlpha(1.0F);
-        this.setSprite(spriteProvider);
+        ParticleSpriteGuard.select(this, () -> {
+            this.setSprite(spriteProvider);
+        });
     }
 
     @Override
@@ -62,7 +64,7 @@ public class CombatSparkParticle extends SpriteBillboardParticle {
                 double velocityY,
                 double velocityZ
         ) {
-            return new CombatSparkParticle(
+            CombatSparkParticle particle = new CombatSparkParticle(
                     world,
                     x,
                     y,
@@ -72,6 +74,7 @@ public class CombatSparkParticle extends SpriteBillboardParticle {
                     velocityZ,
                     spriteProvider
             );
+            return particle.isAlive() ? particle : null;
         }
     }
 }

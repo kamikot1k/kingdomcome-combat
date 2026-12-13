@@ -53,7 +53,8 @@ public class PlayerEntityVanillaAttackMixin {
 
     @WrapOperation(
             method = "attack",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerEntity;isOnGround()Z")
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/player/PlayerEntity;isOnGround()Z"),
+            require = 0
     )
     private boolean kingdomcomecombat$allowMountedSweep(
             PlayerEntity player,

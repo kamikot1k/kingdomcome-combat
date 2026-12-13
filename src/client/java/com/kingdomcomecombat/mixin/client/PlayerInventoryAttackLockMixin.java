@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(PlayerInventory.class)
 public class PlayerInventoryAttackLockMixin {
-    @Inject(method = "setSelectedSlot", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "setSelectedSlot", at = @At("HEAD"), cancellable = true, require = 0)
     private void kingdomcomecombat$preventHotbarSwitchDuringAttack(int slot, CallbackInfo ci) {
         if (CombatClientState.attacking
                 || MountedAttackCooldown.isCoolingDown()) {
