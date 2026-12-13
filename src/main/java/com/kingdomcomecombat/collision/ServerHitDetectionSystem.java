@@ -1025,8 +1025,11 @@ public class ServerHitDetectionSystem {
                     * ("face".equals(detailedPart) || "crown".equals(detailedPart)
                     || "side_head".equals(detailedPart) ? 1.5 : 1.0));
             Vec3d velocityBeforeDamage = target.getVelocity();
-            boolean damaged = applyLightweightVanillaDamage(
-                    world, attacker, target, damage, ignoreVanillaHurtIFrames);
+            boolean damaged;
+            try (FirstAidCompat.Scope ignored = FirstAidCompat.impactOnly(
+                    target, fallbackPartForDetailedPart(detailedPart), detailedPart)) {
+                damaged = applyLightweightVanillaDamage(world, attacker, target, damage, ignoreVanillaHurtIFrames);
+            }
             if (damaged) {
                 restoreVelocityBeforeVanillaDamage(target, velocityBeforeDamage);
                 applyConfiguredMobKnockback(attacker, target, attributes, true);
@@ -1961,8 +1964,10 @@ public class ServerHitDetectionSystem {
                     * actionModifier * damageMultiplier
                     * (hitResult.part() == HumanoidHurtboxLibrary.Part.HEAD ? 1.5 : 1.0));
             Vec3d velocityBeforeDamage = target.getVelocity();
-            boolean damaged = applyLightweightVanillaDamage(
-                    world, attacker, target, lightweightDamage);
+            boolean damaged;
+            try (FirstAidCompat.Scope ignored = FirstAidCompat.impactOnly(target, hitResult.part(), detailedPart)) {
+                damaged = applyLightweightVanillaDamage(world, attacker, target, lightweightDamage);
+            }
             if (damageWeapon) damageWeaponDurability(attacker, damaged);
             if (damaged) {
                 restoreVelocityBeforeVanillaDamage(target, velocityBeforeDamage);
