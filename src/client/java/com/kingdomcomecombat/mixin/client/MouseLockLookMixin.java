@@ -19,12 +19,13 @@ public class MouseLockLookMixin {
     private double cursorDeltaY;
 
     @Inject(method = "updateMouse", at = @At("HEAD"), cancellable = true)
-    private void kingdomcomecombat$lockFirstPersonLook(CallbackInfo ci) {
+    private void kingdomcomecombat$lockMouseLook(CallbackInfo ci) {
         CombatInputClient.acceptRawMouseDelta(cursorDeltaX, cursorDeltaY);
+        MinecraftClient client = MinecraftClient.getInstance();
         if (LockOnState.isHardLocked()
                 && !LockOnState.delayedClearPending()
-                && MinecraftClient.getInstance().currentScreen == null
-                && MinecraftClient.getInstance().options.getPerspective().isFirstPerson()) {
+                && client.player != null
+                && client.currentScreen == null) {
             // Vanilla normally consumes these at the end of updateMouse. Since
             // this pass is cancelled, consume them here to avoid replaying one
             // physical movement every frame.

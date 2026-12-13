@@ -258,54 +258,25 @@ public class SkillBookItem extends WrittenBookItem {
         return changed;
     }
 
-    public static boolean learnPassive(ServerPlayerEntity player, String passiveId) {
-        if (passiveId == null || passiveId.isBlank()) {
-            return false;
-        }
-
-        PassiveSkillConfig passive = PassiveSkillConfigs.get(passiveId);
-        if (passive == null) {
-            player.sendMessage(Text.translatable("message.kingdom_come_combat.book_unknown_passive", passiveId), false);
-            return false;
-        }
-        boolean changed = PlayerPassiveSkillProgress.unlock(player, passiveId);
-        player.sendMessage(
-                Text.translatable(changed
-                        ? "message.kingdom_come_combat.learned_passive"
-                        : "message.kingdom_come_combat.already_learned",
-                        passive.name(playerLanguage(player))),
-                false
-        );
-        return changed;
-    }
-
     public static boolean learnFromHeldBook(ServerPlayerEntity player, String comboId, String passiveId) {
+        if (passiveId != null && !passiveId.isBlank()) {
+            return false;
+        }
         if (!heldBookMatches(player, Hand.MAIN_HAND, comboId, passiveId)
                 && !heldBookMatches(player, Hand.OFF_HAND, comboId, passiveId)) {
             player.sendMessage(Text.translatable("message.kingdom_come_combat.no_matching_book"), false);
             return false;
         }
 
-        if (passiveId != null && !passiveId.isBlank()) {
-            return learnPassive(player, passiveId);
-        }
         return learn(player, comboId);
     }
 
     public static boolean learnFromBookScreen(ServerPlayerEntity player, String comboId, String passiveId) {
-        if (passiveId != null && !passiveId.isBlank()) {
-            return learnPassive(player, passiveId);
-        }
-        return learn(player, comboId);
+        return (passiveId == null || passiveId.isBlank()) && learn(player, comboId);
     }
 
     public static boolean learnFromStack(ServerPlayerEntity player, ItemStack stack) {
-        Optional<String> comboId = comboId(stack);
-        if (comboId.isPresent()) {
-            return learn(player, comboId.get());
-        }
-        Optional<String> passiveId = passiveId(stack);
-        return passiveId.isPresent() && learnPassive(player, passiveId.get());
+        return comboId(stack).map(id -> learn(player, id)).orElse(false);
     }
 
     private static boolean heldBookMatches(ServerPlayerEntity player, Hand hand, String comboId, String passiveId) {

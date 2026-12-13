@@ -136,6 +136,7 @@ tasks.register('prepareForge1201Sources', Sync) {
     from '../build/generated/versionCompat/client'
     exclude 'com/kingdomcomecombat/client/animation/ClientPlayerAnimationOverrides.java'
     exclude 'com/kingdomcomecombat/client/compat/PalAnimationStateCompat.java'
+    exclude 'com/kingdomcomecombat/mixin/client/LegacyArmorFeatureRendererBloodiedTextureMixin.java'
     into layout.buildDirectory.dir('generatedShared')
     filteringCharset = 'UTF-8'
     filesMatching('**/PalFirstPersonModeMixin.java') {

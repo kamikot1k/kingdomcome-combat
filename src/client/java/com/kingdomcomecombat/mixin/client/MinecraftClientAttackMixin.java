@@ -1,13 +1,10 @@
 package com.kingdomcomecombat.mixin.client;
 
 import com.kingdomcomecombat.combat.CombatItemUtil;
-import com.kingdomcomecombat.client.combat.MountedAttackCooldown;
 import com.kingdomcomecombat.client.lockon.LockOnState;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.decoration.ArmorStandEntity;
+import net.minecraft.text.Text;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
 import org.spongepowered.asm.mixin.Mixin;
@@ -25,23 +22,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(MinecraftClient.class)
 public class MinecraftClientAttackMixin {
-    @WrapOperation(
-            method = "doAttack",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/client/network/ClientPlayerEntity;isRiding()Z"
-            ),
-            require = 0
-    )
-    private boolean kingdomcomecombat$allowHorseAndCamelAttack(
-            ClientPlayerEntity player,
-            Operation<Boolean> original
-    ) {
-        return original.call(player)
-                && !CombatItemUtil.isAllowedVanillaAttackMount(player.getVehicle());
-    }
-
-
     @Inject(method = "doAttack", at = @At("HEAD"), cancellable = true)
     private void kingdomComeCombat$cancelVanillaAttackAnimation(
             CallbackInfoReturnable<Boolean> cir
@@ -52,21 +32,18 @@ public class MinecraftClientAttackMixin {
             return;
         }
 
-        if (CombatItemUtil.isAllowedVanillaAttackMount(client.player.getVehicle())) {
-            if (MountedAttackCooldown.isCoolingDown()) {
+        HitResult hit = client.crosshairTarget;
+        if (client.player.hasVehicle()) {
+            if (hit == null || hit.getType() != HitResult.Type.BLOCK) {
+                client.player.sendMessage(Text.translatable("actionbar.kingdom_come_combat.mounted_disabled"), true);
                 cir.setReturnValue(false);
-                cir.cancel();
-                return;
             }
-            MountedAttackCooldown.markAttack(client.player.getWorld().getTime());
             return;
         }
 
         if (CombatItemUtil.shouldUseVanillaEntityAttack(client.player)) {
             return;
         }
-
-        HitResult hit = client.crosshairTarget;
 
         if (hit == null) {
             return;

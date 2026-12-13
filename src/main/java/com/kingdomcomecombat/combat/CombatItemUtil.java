@@ -36,6 +36,9 @@ public class CombatItemUtil {
             );
 
     public static boolean canUseCustomCombat(PlayerEntity player) {
+        if (player.hasVehicle()) {
+            return false;
+        }
         ItemStack stack = player.getMainHandStack();
 
         // 空手
@@ -174,7 +177,6 @@ public class CombatItemUtil {
                 && ((player.getMainHandStack().isEmpty()
                         && CombatServerConfig.customUnarmedAttacksDisabled())
                 || isConfiguredVanillaAttackWeapon(player.getMainHandStack())
-                || isAllowedVanillaAttackMount(player.getVehicle())
                 || canUseAirborneHeavyHammerAttack(player)
                 || target instanceof ArmorStandEntity
                 || isAlwaysVanillaAttackable(target));
@@ -190,20 +192,6 @@ public class CombatItemUtil {
     public static boolean isAlwaysVanillaAttackable(Entity target) {
         return target != null && (target.getType().isIn(ALWAYS_VANILLA_ATTACKABLE)
                 || CombatServerConfig.allowsVanillaAttackEntity(Registries.ENTITY_TYPE.getId(target.getType())));
-    }
-
-    public static boolean isAllowedVanillaAttackMount(Entity vehicle) {
-        return isSupportedCombatMount(vehicle) && !CombatServerConfig.mountedKccCombatEnabled();
-    }
-
-    public static boolean isSupportedCombatMount(Entity vehicle) {
-        return vehicle != null
-                && (vehicle.getType() == EntityType.HORSE
-                || vehicle.getType() == EntityType.CAMEL);
-    }
-
-    public static boolean canUseMountedKccCombat(Entity vehicle) {
-        return CombatServerConfig.mountedKccCombatEnabled() && isSupportedCombatMount(vehicle);
     }
 
     public static boolean canUseAirborneHeavyHammerAttack(PlayerEntity player) {

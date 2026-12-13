@@ -10,7 +10,6 @@ public class CombatKeyBindings {
 
     public static KeyBinding LOCK_ON_KEY;
     public static KeyBinding SOFT_LOCK_KEY;
-    public static KeyBinding SKILL_SCREEN_KEY;
     public static KeyBinding DODGE_KEY;
     public static KeyBinding WAR_CRY_KEY;
 
@@ -25,12 +24,6 @@ public class CombatKeyBindings {
                 "key.kingdom_come_combat.soft_lock",
                 InputUtil.Type.KEYSYM,
                 GLFW.GLFW_KEY_TAB,
-                CATEGORY
-        ));
-        SKILL_SCREEN_KEY = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.kingdom_come_combat.skill_screen",
-                InputUtil.Type.KEYSYM,
-                GLFW.GLFW_KEY_K,
                 CATEGORY
         ));
         DODGE_KEY = KeyBindingHelper.registerKeyBinding(new KeyBinding(

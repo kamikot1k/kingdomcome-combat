@@ -12,7 +12,6 @@ import com.kingdomcomecombat.client.lockon.LockOnTargetSelector;
 import com.kingdomcomecombat.client.lockon.LockOnTargetSwitcher;
 import com.kingdomcomecombat.client.stamina.ClientStaminaState;
 import com.kingdomcomecombat.client.compat.YesSteveModelCompat;
-import com.kingdomcomecombat.client.ui.ComboKnowledgeScreen;
 import com.kingdomcomecombat.config.CombatClientConfig;
 import com.kingdomcomecombat.combat.AttackMoveConfigs;
 import com.kingdomcomecombat.combat.CombatControlConfig;
@@ -38,6 +37,7 @@ import com.kingdomcomecombat.network.WarCryPayload;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -80,6 +80,7 @@ public class CombatInputClient {
     private static boolean lastHorseSprintPressed = false;
     private static boolean lastHorseJumpPressed = false;
     private static int horseSprintPulseTicks = 0;
+    private static ClientPlayerEntity mountedPlayer;
     private static final int TEMPORARY_UNLOCK_HOLD_TICKS = 6;
 
     /**
@@ -110,8 +111,51 @@ public class CombatInputClient {
     }
 
     private static void onClientTickStart(MinecraftClient client) {
-        applyLockedInputRestrictionsEarly(client);
+        if (!suspendMountedCombat(client)) {
+            applyLockedInputRestrictionsEarly(client);
+        }
     }
+
+    private static boolean suspendMountedCombat(MinecraftClient client) {
+        if (client.player == null || client.world == null || !client.player.hasVehicle()) {
+            mountedPlayer = null;
+            return false;
+        }
+
+        boolean enteringMount = mountedPlayer != client.player;
+        if (enteringMount || LockOnState.locked) {
+            mountedPlayer = client.player;
+            LockOnState.clear();
+            LockOnCameraController.clearShoulderCameraOffset();
+            CombatClientState.setDirection(CombatDirection.RIGHT);
+            CombatClientState.clearComboInputs();
+            ClientExecutionState.clear();
+            localDodgeTicks = 0;
+            gestureBuffer.clear();
+            clearTargetSwitchGesture();
+            temporaryUnlockActive = false;
+            sprintTemporaryUnlockActive = false;
+            lockPressTicks = 0;
+            sprintTemporaryUnlockPressTicks = 0;
+            ClientPlayNetworking.send(new StartBlockPayload(CombatDirection.RIGHT.ordinal(), false));
+            syncCombatState();
+        }
+        if (enteringMount || CombatClientState.isBusyWithAttackOrPostWindow()) {
+            CombatClientState.cancelAttackLocally();
+        }
+        CombatAnimationClient.clearMountedMeleePose(enteringMount);
+        leftPressTicks = 0;
+        leftPressStartedOnCombatItem = false;
+        executionSentForLeftPress = false;
+        blockHoldHeartbeatTicks = 0;
+        lastLeftPressed = kingdomcomecombat$isAttackPressed(client);
+        lastRightPressed = client.options.useKey.isPressed();
+        lastLockPressed = CombatKeyBindings.LOCK_ON_KEY.isPressed();
+        lastSoftLockPressed = CombatKeyBindings.SOFT_LOCK_KEY.isPressed();
+        updateMousePositionOnly(client);
+        return true;
+    }
+
     private static void applyLockedInputRestrictionsEarly(MinecraftClient client) {
         if (client.player == null || client.world == null) {
             return;
@@ -358,10 +402,16 @@ public class CombatInputClient {
         }
 
         syncHorseControl(client);
+        if (suspendMountedCombat(client)) {
+            handleWarCry(client);
+            tickLocalControlTimers();
+            CombatClientState.tickPerfectCounterWindow();
+            CombatHitFeedbackClient.tick(client);
+            return;
+        }
         enforceRangedLockRestrictions(client);
         handleLockOnKey(client);
         handleSoftLockKey(client);
-        handleKnowledgeScreen(client);
         handleWarCry(client);
         handleMouseGesture(client);
         tickLocalControlTimers();
@@ -398,12 +448,6 @@ public class CombatInputClient {
         updateAttackAnimationSpeed();
 
         CombatHitFeedbackClient.tick(client);
-    }
-
-    private static void handleKnowledgeScreen(MinecraftClient client) {
-        while (CombatKeyBindings.SKILL_SCREEN_KEY.wasPressed()) {
-            client.setScreen(new ComboKnowledgeScreen());
-        }
     }
 
     private static void handleWarCry(MinecraftClient client) {
@@ -565,6 +609,9 @@ public class CombatInputClient {
             CombatDirection attackDirection,
             boolean chained
     ) {
+        if (client.player.hasVehicle()) {
+            return;
+        }
         if (localAttackDisabledTicks > 0) {
             if (CombatClientState.bufferAttackDuringDisabled(attackDirection)) {
                 debugMessage(client, Text.translatable("debug.kingdom_come_combat.buffered_locked", attackDirection.name()));
@@ -576,9 +623,7 @@ public class CombatInputClient {
             return;
         }
 
-        if (!client.player.isOnGround()
-                && !client.player.isTouchingWater()
-                && !CombatItemUtil.canUseMountedKccCombat(client.player.getVehicle())) {
+        if (!client.player.isOnGround() && !client.player.isTouchingWater()) {
             return;
         }
 
@@ -802,7 +847,9 @@ public class CombatInputClient {
     }
 
     public static void autoLockHitTarget(LivingEntity target) {
-        if (target == null || LockOnState.locked || !CombatClientConfig.autoLockOnHit()) {
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        if (player == null || player.hasVehicle() || target == null || LockOnState.locked
+                || !CombatClientConfig.autoLockOnHit()) {
             return;
         }
         LockOnState.lock(target.getUuid(), target.getId());

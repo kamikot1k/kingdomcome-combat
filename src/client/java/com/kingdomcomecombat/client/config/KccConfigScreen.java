@@ -532,17 +532,6 @@ public final class KccConfigScreen {
                 .setTooltip(tr("server.blocking_movement_slowdown.tooltip"))
                 .build());
         category.addEntry(entries.startBooleanToggle(
-                        tr("server.mounted_kcc_combat"),
-                        ClientServerConfigState.mountedKccCombatEnabled())
-                .setRequirement(ClientServerConfigState::canEdit)
-                .setDefaultValue(false)
-                .setSaveConsumer(enabled -> {
-                    ClientServerConfigState.setMountedKccCombatEnabled(enabled);
-                    sendServerConfigUpdate();
-                })
-                .setTooltip(tr("server.mounted_kcc_combat.tooltip"))
-                .build());
-        category.addEntry(entries.startBooleanToggle(
                         tr("server.disable_custom_unarmed_attacks"),
                         ClientServerConfigState.customUnarmedAttacksDisabled())
                 .setRequirement(ClientServerConfigState::canEdit)

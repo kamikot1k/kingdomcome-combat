@@ -841,6 +841,30 @@ public class CombatAnimationClient {
         cinematicVictimAnimationPlaying = false;
     }
 
+    public static void clearMountedMeleePose(boolean enteringMount) {
+        if (!handCannonReloadActive && (enteringMount || combatItemAnimation != null || attackAnimationPlaying)) {
+            PlayerAnimationController controller = getController();
+            if (controller != null) {
+                playWithFade(controller, NEUTRAL, 0);
+            }
+            currentAnimation = null;
+            combatItemAnimation = null;
+            attackAnimationPlaying = false;
+            bladeTrailActive = false;
+        }
+        if (enteringMount || blockItemAnimation != null || blockReturnTicks > 0) {
+            PlayerAnimationController controller = getBlockController();
+            if (controller != null) {
+                playWithFade(controller, NEUTRAL, 0);
+            }
+            blockItemAnimation = null;
+            blockReturnTicks = 0;
+        }
+        hitReactionLockTicks = 0;
+        cinematicVictimAnimationPlaying = false;
+        clearVisualHitStop();
+    }
+
     public static void resetAfterDeath() {
         handCannonReloadActive = false;
         attackAnimationPlaying = false;
@@ -898,6 +922,7 @@ public class CombatAnimationClient {
         if (!CombatClientConfig.firstPersonRenderingEnabled()
                 || FirstPersonRenderCompat.isFirstPersonModelLoaded()
                 || client.player != player
+                || player.hasVehicle()
                 || player.isGliding()
                 || player.isSwimming()
                 || player.isInSwimmingPose()

@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.entity.Entity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.server.network.ServerPlayerEntity;
 
 public class ServerCombatTicker {
     private static final int MOB_LUNGE_EXTRA_TICKS = 3;
@@ -50,9 +51,14 @@ public class ServerCombatTicker {
                     continue;
                 }
 
-                boolean attached = applyAttachedAttackControl(attacker, attack);
-                if (!attached && shouldInterruptDirectAction(attacker, attack)) {
+                boolean mountedPlayer = attacker instanceof ServerPlayerEntity && attacker.hasVehicle();
+                boolean attached = !mountedPlayer && applyAttachedAttackControl(attacker, attack);
+                if (mountedPlayer || (!attached && shouldInterruptDirectAction(attacker, attack))) {
                     ServerCombatState.removeAttack(playerUuid);
+                    if (mountedPlayer) {
+                        ServerComboState.clear(playerUuid);
+                        ServerBlockState.clearAll(playerUuid);
+                    }
                     ServerCombatControlState.clearMovementDisable(attacker.getUuid());
                     if (attacker.getWorld() instanceof ServerWorld world) {
                         Entity target = attack.targetEntityId >= 0
@@ -116,6 +122,10 @@ public class ServerCombatTicker {
             for (UUID uuid : movementControlled) {
                 LivingEntity livingEntity = findLivingEntity(server, uuid);
                 if (livingEntity == null || livingEntity.isRemoved() || !livingEntity.isAlive()) continue;
+                if (livingEntity instanceof ServerPlayerEntity && livingEntity.hasVehicle()) {
+                    ServerBlockState.clearAll(uuid);
+                    continue;
+                }
                 if (ServerCombatControlState.isMovementDisabled(uuid)) {
                     applyBlockMovementLock(livingEntity);
                     continue;

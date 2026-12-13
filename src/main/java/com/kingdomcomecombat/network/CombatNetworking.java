@@ -329,17 +329,20 @@ public class CombatNetworking {
 
         ServerPlayNetworking.registerGlobalReceiver(
                 ClientAttackHitPayload.ID,
-                (payload, context) -> context.server().execute(() ->
-                        ServerHitDetectionSystem.handleClientReportedHit(
-                                context.player(),
-                                payload.attackerEntityId(),
-                                payload.targetEntityId(),
-                                payload.partOrdinal(),
-                                new Vec3d(payload.hitX(), payload.hitY(), payload.hitZ()),
-                                payload.extraHeadHit(),
-                                payload.attackInstanceId()
-                        )
-                )
+                (payload, context) -> context.server().execute(() -> {
+                    if (context.player().hasVehicle() && payload.attackerEntityId() == context.player().getId()) {
+                        return;
+                    }
+                    ServerHitDetectionSystem.handleClientReportedHit(
+                            context.player(),
+                            payload.attackerEntityId(),
+                            payload.targetEntityId(),
+                            payload.partOrdinal(),
+                            new Vec3d(payload.hitX(), payload.hitY(), payload.hitZ()),
+                            payload.extraHeadHit(),
+                            payload.attackInstanceId()
+                    );
+                })
         );
 
         ServerPlayNetworking.registerGlobalReceiver(
@@ -398,10 +401,11 @@ public class CombatNetworking {
                     if (direction == CombatDirection.UP && CombatItemUtil.isPolearm(context.player().getMainHandStack())) {
                         direction = ServerCombatStanceState.get(playerUuid);
                     }
-                    ServerCombatStanceState.set(playerUuid, direction, payload.locked());
+                    boolean locked = !context.player().hasVehicle() && payload.locked();
+                    ServerCombatStanceState.set(playerUuid, direction, locked);
                     EntityCombatStancePayload sync = new EntityCombatStancePayload(
                             context.player().getId(), -1,
-                            payload.locked() ? direction.ordinal() : -1,
+                            locked ? direction.ordinal() : -1,
                             1.0F, ""
                     );
                     CombatNetworkBroadcaster.sendTracking(context.player(), sync);
@@ -411,7 +415,7 @@ public class CombatNetworking {
         ServerPlayNetworking.registerGlobalReceiver(
                 StartAttackPayload.ID,
                 (payload, context) -> context.server().execute(() -> {
-                    if (!ServerCombatControlState.canAttack(context.player())) {
+                    if (context.player().hasVehicle() || !ServerCombatControlState.canAttack(context.player())) {
                         syncAttackRejected(context.player());
                         return;
                     }
@@ -420,9 +424,7 @@ public class CombatNetworking {
                         return;
                     }
 
-                    if (!context.player().isOnGround()
-                            && !context.player().isTouchingWater()
-                            && !CombatItemUtil.canUseMountedKccCombat(context.player().getVehicle())) {
+                    if (!context.player().isOnGround() && !context.player().isTouchingWater()) {
                         return;
                     }
 
@@ -662,6 +664,10 @@ public class CombatNetworking {
         ServerPlayNetworking.registerGlobalReceiver(
                 StartBlockPayload.ID,
                 (payload, context) -> {
+                    if (context.player().hasVehicle()) {
+                        ServerBlockState.clearAll(context.player().getUuid());
+                        return;
+                    }
                     ServerBlockState.updateHeld(context.player().getUuid(), payload.holding());
                     if (!payload.holding()) {
                         ServerBlockState.releaseClassicHold(context.player().getUuid());
@@ -788,7 +794,7 @@ public class CombatNetworking {
         ServerPlayNetworking.registerGlobalReceiver(
                 StartExecutionPayload.ID,
                 (payload, context) -> {
-                    if (!CombatItemUtil.canUseCustomCombat(context.player())) {
+                    if (context.player().hasVehicle() || !CombatItemUtil.canUseCustomCombat(context.player())) {
                         return;
                     }
                     if (!ServerCombatControlState.canAttack(context.player())) {
