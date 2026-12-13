@@ -49,6 +49,7 @@ import net.minecraft.item.Items;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.util.hit.HitResult;
 
 import java.util.ArrayDeque;
 
@@ -58,6 +59,7 @@ public class CombatInputClient {
     private static int blockHoldHeartbeatTicks = 0;
     private static int leftPressTicks = 0;
     private static boolean leftPressStartedOnCombatItem = false;
+    private static boolean blockBreakingInput;
     private static boolean executionSentForLeftPress = false;
     private static CombatDirection leftPressDirection = CombatDirection.RIGHT;
     private static int localAttackDisabledTicks = 0;
@@ -108,6 +110,10 @@ public class CombatInputClient {
     }
 
     public static void clearBufferedAttackPlan() {
+    }
+
+    public static void recordBlockBreakingInput() {
+        blockBreakingInput = true;
     }
 
     private static void onClientTickStart(MinecraftClient client) {
@@ -397,6 +403,8 @@ public class CombatInputClient {
     }
 
     private static void onClientTick(MinecraftClient client) {
+        boolean usedForBlockBreaking = blockBreakingInput;
+        blockBreakingInput = false;
         if (client.player == null || client.world == null) {
             return;
         }
@@ -419,7 +427,7 @@ public class CombatInputClient {
         tryStartBufferedAttackAfterDisable(client);
         handleShiftDodge(client);
         handleRightClickBlock(client);
-        handleLeftClickAttack(client);
+        handleLeftClickAttack(client, usedForBlockBreaking);
 
         boolean attackFinished = CombatClientState.tickAttack();
 
@@ -1324,7 +1332,7 @@ public class CombatInputClient {
         return new Vec3d(reducedHorizontal.x, velocity.y, reducedHorizontal.z);
     }
 
-    private static void handleLeftClickAttack(MinecraftClient client) {
+    private static void handleLeftClickAttack(MinecraftClient client, boolean usedForBlockBreaking) {
         if (client.player == null || client.world == null) {
             return;
         }
@@ -1362,8 +1370,10 @@ public class CombatInputClient {
              * 只有空手 / 剑 / 斧 / 镐 / 锄 / 铲，
              * 才允许这次短按触发自定义攻击。
              */
+            boolean aimingToMine = client.crosshairTarget != null
+                    && client.crosshairTarget.getType() == HitResult.Type.BLOCK;
             leftPressStartedOnCombatItem =
-                    CombatItemUtil.canUseCustomCombat(client.player)
+                    !aimingToMine && CombatItemUtil.canUseCustomCombat(client.player)
                             && !CombatItemUtil.shouldUseVanillaEntityAttack(
                                     client.player,
                                     client.crosshairTarget instanceof EntityHitResult entityHit
@@ -1371,6 +1381,11 @@ public class CombatInputClient {
                                             : null
                             );
             executionSentForLeftPress = false;
+        }
+
+        // A press that mined a block stays ineligible even if the block disappears before release.
+        if (usedForBlockBreaking) {
+            leftPressStartedOnCombatItem = false;
         }
 
         /*

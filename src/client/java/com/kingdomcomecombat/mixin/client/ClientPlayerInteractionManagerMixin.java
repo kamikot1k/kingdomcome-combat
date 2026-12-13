@@ -1,6 +1,7 @@
 package com.kingdomcomecombat.mixin.client;
 
 import com.kingdomcomecombat.client.feedback.CauldronWashScreenEffect;
+import com.kingdomcomecombat.client.input.CombatInputClient;
 import com.kingdomcomecombat.client.lockon.LockOnState;
 import com.kingdomcomecombat.combat.CombatItemUtil;
 import com.kingdomcomecombat.config.CombatClientConfig;
@@ -65,7 +66,9 @@ public class ClientPlayerInteractionManagerMixin {
     ) {
         if (LockOnState.locked) {
             cir.setReturnValue(false);
+            return;
         }
+        CombatInputClient.recordBlockBreakingInput();
     }
 
     @Inject(method = "updateBlockBreakingProgress", at = @At("HEAD"), cancellable = true)
@@ -76,7 +79,9 @@ public class ClientPlayerInteractionManagerMixin {
     ) {
         if (LockOnState.locked) {
             cir.setReturnValue(false);
+            return;
         }
+        CombatInputClient.recordBlockBreakingInput();
     }
 
     @Inject(method = "attackEntity", at = @At("HEAD"), cancellable = true)

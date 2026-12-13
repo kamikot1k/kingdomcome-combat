@@ -1,6 +1,7 @@
 package com.kingdomcomecombat.mixin.client;
 
 import com.kingdomcomecombat.combat.CombatItemUtil;
+import com.kingdomcomecombat.client.input.CombatInputClient;
 import com.kingdomcomecombat.client.lockon.LockOnState;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.decoration.ArmorStandEntity;
@@ -33,6 +34,10 @@ public class MinecraftClientAttackMixin {
         }
 
         HitResult hit = client.crosshairTarget;
+        if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
+            CombatInputClient.recordBlockBreakingInput();
+        }
+
         if (client.player.hasVehicle()) {
             if (hit == null || hit.getType() != HitResult.Type.BLOCK) {
                 client.player.sendMessage(Text.translatable("actionbar.kingdom_come_combat.mounted_disabled"), true);
