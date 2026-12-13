@@ -77,7 +77,7 @@ public final class CombatCommands {
 
         String passiveId = SkillBookItem.passiveId(stack).orElse("");
         if (!passiveId.isBlank()) {
-            return SkillBookItem.learnPassive(player, passiveId) ? 1 : 0;
+            return 0;
         }
 
         String comboId = SkillBookItem.comboId(stack).orElse("");

@@ -31,6 +31,7 @@ public final class FirstAidCompat {
         }
         TargetPart previous = ACTIVE_PART.get();
         ACTIVE_PART.set(new TargetPart(
+                entity.getUuid(), part.name(), detailedPart,
                 firstAidPart(part, detailedPart),
                 Math.max(0.0F, Float.isFinite(damageScale) ? damageScale : 1.0F)
         ));
@@ -68,6 +69,13 @@ public final class FirstAidCompat {
             logReflectionFailure(exception);
             return null;
         }
+    }
+
+    /** Server-selected zone for the victim currently inside the damage call. */
+    public static String[] activeImpact(java.util.UUID victim) {
+        TargetPart target = ACTIVE_PART.get();
+        return target == null || !victim.equals(target.victim()) ? null
+                : new String[]{target.coarsePart(), target.detailedPart()};
     }
 
     public static String activePartName() {
@@ -141,7 +149,7 @@ public final class FirstAidCompat {
         }
     }
 
-    private record TargetPart(String partName, float damageScale) {
+    private record TargetPart(java.util.UUID victim, String coarsePart, String detailedPart, String partName, float damageScale) {
     }
 
     @FunctionalInterface

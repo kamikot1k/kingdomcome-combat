@@ -1534,13 +1534,6 @@ void patch1201ClientSources(File generatedClient) {
 				.replace("EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL", "EntityAttributeModifier.Operation.MULTIPLY_TOTAL"), "UTF-8")
 	}
 
-	File comboScreen = new File(generatedClient, "com/kingdomcomecombat/client/ui/ComboKnowledgeScreen.java")
-	if (comboScreen.exists()) {
-		comboScreen.setText(comboScreen.getText("UTF-8")
-				.replace("public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount)",
-						"public boolean mouseScrolled(double mouseX, double mouseY, double verticalAmount)"), "UTF-8")
-	}
-
 	[
 			"com/kingdomcomecombat/client/hud/CombatScreenStatusOverlay.java",
 			"com/kingdomcomecombat/client/hud/LockOnCrosshairOverlay.java"
@@ -2265,17 +2258,6 @@ public class HeldItemRendererItemBoneMixin {
 				.replace("Lnet/minecraft/client/render/VertexConsumerProvider;I)V", "Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/render/state/CameraRenderState;)V")
 				.replace("            VertexConsumerProvider consumers,\n            int light,", "            OrderedRenderCommandQueue queue,\n            CameraRenderState cameraState,")
 				.replace("            VertexConsumerProvider vertexConsumers,\n            int light,", "            OrderedRenderCommandQueue queue,\n            CameraRenderState cameraState,"), "UTF-8")
-	}
-
-	File combos = new File(generatedClient, "com/kingdomcomecombat/client/ui/ComboKnowledgeScreen.java")
-	if (combos.exists()) {
-		String text = combos.getText("UTF-8")
-				.replace("import net.minecraft.client.gui.DrawContext;", "import net.minecraft.client.gui.DrawContext;\nimport net.minecraft.client.gui.Click;")
-				.replace("public boolean mouseClicked(double mouseX, double mouseY, int button) {", "public boolean mouseClicked(Click click, boolean doubled) {\n        double mouseX = click.x();\n        double mouseY = click.y();\n        int button = click.button();")
-				.replace("return super.mouseClicked(mouseX, mouseY, button);", "return super.mouseClicked(click, doubled);")
-				.replace("public boolean mouseReleased(double mouseX, double mouseY, int button) {", "public boolean mouseReleased(Click click) {\n        int button = click.button();")
-				.replace("return super.mouseReleased(mouseX, mouseY, button);", "return super.mouseReleased(click);")
-		combos.setText(text, "UTF-8")
 	}
 }
 

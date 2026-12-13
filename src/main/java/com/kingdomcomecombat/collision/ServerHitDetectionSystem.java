@@ -1025,8 +1025,10 @@ public class ServerHitDetectionSystem {
                     * ("face".equals(detailedPart) || "crown".equals(detailedPart)
                     || "side_head".equals(detailedPart) ? 1.5 : 1.0));
             Vec3d velocityBeforeDamage = target.getVelocity();
-            boolean damaged = applyLightweightVanillaDamage(
-                    world, attacker, target, damage, ignoreVanillaHurtIFrames);
+            boolean damaged;
+            try (FirstAidCompat.Scope ignored = FirstAidCompat.target(target, fallbackPartForDetailedPart(detailedPart), detailedPart)) {
+                damaged = applyLightweightVanillaDamage(world, attacker, target, damage, ignoreVanillaHurtIFrames);
+            }
             if (damaged) {
                 restoreVelocityBeforeVanillaDamage(target, velocityBeforeDamage);
                 applyConfiguredMobKnockback(attacker, target, attributes, true);
@@ -1961,8 +1963,10 @@ public class ServerHitDetectionSystem {
                     * actionModifier * damageMultiplier
                     * (hitResult.part() == HumanoidHurtboxLibrary.Part.HEAD ? 1.5 : 1.0));
             Vec3d velocityBeforeDamage = target.getVelocity();
-            boolean damaged = applyLightweightVanillaDamage(
-                    world, attacker, target, lightweightDamage);
+            boolean damaged;
+            try (FirstAidCompat.Scope ignored = FirstAidCompat.target(target, hitResult.part(), detailedPart)) {
+                damaged = applyLightweightVanillaDamage(world, attacker, target, lightweightDamage);
+            }
             if (damageWeapon) damageWeaponDurability(attacker, damaged);
             if (damaged) {
                 restoreVelocityBeforeVanillaDamage(target, velocityBeforeDamage);
@@ -2072,6 +2076,8 @@ public class ServerHitDetectionSystem {
                 : finalDamage;
         if (delayedLethal) {
             attack.delayedLethalTargetEntityId = target.getId();
+            attack.delayedLethalPart = hitResult.part();
+            attack.delayedLethalDetail = detailedPart;
             attack.delayedLethalDamage = Math.max(finalDamage, target.getHealth() + 1.0F);
         }
 
@@ -2247,11 +2253,10 @@ public class ServerHitDetectionSystem {
         target.timeUntilRegen = 0;
         target.hurtTime = 0;
         syncSuppressHurtOverlay(world, target);
-        target.damage(
-                world,
-                createDamageSource(world, attacker),
-                Math.max(attack.delayedLethalDamage, target.getHealth() + 1.0F)
-        );
+        try (FirstAidCompat.Scope ignored = FirstAidCompat.target(target, attack.delayedLethalPart, attack.delayedLethalDetail)) {
+            target.damage(world, createDamageSource(world, attacker),
+                    Math.max(attack.delayedLethalDamage, target.getHealth() + 1.0F));
+        }
         target.hurtTime = 0;
         syncSuppressHurtOverlay(world, target);
     }

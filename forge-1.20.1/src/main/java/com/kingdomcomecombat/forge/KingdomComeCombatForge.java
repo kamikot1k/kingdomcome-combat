@@ -46,6 +46,7 @@ public final class KingdomComeCombatForge {
     }
 
     private void setup(FMLCommonSetupEvent event) {
+        if (net.minecraftforge.fml.ModList.get().isLoaded("tprofessions")) ModStatusEffects.useExternalInjuries();
         event.enqueueWork(() -> new KingdomComeCombat().onInitialize());
     }
 
